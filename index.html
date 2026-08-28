@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>経理AIコンソール 操作デモ｜仕入請求書の読み取りと要確認キュー</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --navy:#0b2545; --navy2:#12365f; --blue:#1c5fa8; --blue-l:#eaf2fb; --blue-b:#c7ddf3;
+    --or:#e8590c; --or-l:#fff2e8; --or-b:#ffd0ad;
+    --ink:#232629; --gray:#5f6771; --gray2:#8a919b; --line:#e2e5ea;
+    --bg:#f5f7fa; --card:#fff;
+    --ok:#0f7b46; --ok-l:#e8f6ee; --ok-b:#bfe3cf;
+    --warn:#b96a00; --warn-l:#fff6e5; --warn-b:#f2ddb0;
+    --ng:#c02d3c; --ng-l:#fdecee; --ng-b:#f5c6cc;
+    --ai:#5b3a9e; --ai-l:#f1ecfd; --ai-b:#d9cdf7;
+  }
+  body{font-family:"Segoe UI Variable Text","Segoe UI","Yu Gothic UI",Meiryo,sans-serif;font-size:14px;
+       color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%}
+  button,select,input{font-family:inherit}
+  button{cursor:pointer}
+  svg.ic{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.6;
+         stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+  svg.ic.sm{width:14px;height:14px}
+
+  /* ===== 上部バー ===== */
+  .appbar{background:var(--navy);color:#fff;height:48px;display:flex;align-items:center;padding:0 14px;gap:14px}
+  .appbar .brand{font-size:14.5px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:8px}
+  .appbar .brand .bx{width:25px;height:25px;border-radius:5px;background:var(--or);display:flex;
+                     align-items:center;justify-content:center;font-size:13px}
+  .orgbox{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.13);border-radius:5px;
+          padding:4px 9px;font-size:12px;color:#d6e2f0}
+  .orgbox select{background:#fff;color:var(--navy);border:none;border-radius:4px;padding:4px 8px;
+                 font-size:12px;font-weight:700;max-width:270px}
+  .appbar .sp{flex:1}
+  .appbar .who{font-size:11.5px;color:#c8d6e6;text-align:right;line-height:1.35}
+  .appbar .me{width:28px;height:28px;border-radius:50%;background:var(--or);display:flex;align-items:center;
+              justify-content:center;font-size:10.5px;font-weight:700;flex:0 0 auto}
+  @media(max-width:820px){.appbar .who{display:none}.orgbox select{max-width:150px}}
+
+  .demoban{background:#fff8e1;border-bottom:1px solid #f0d78c;padding:6px 14px;font-size:11.5px;
+           color:#7a5b00;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .demoban b{color:#5c4400}
+
+  /* ===== 見どころガイド ===== */
+  .guide{background:#fff;border-bottom:1px solid var(--line);padding:8px 14px;display:flex;gap:9px;
+         align-items:center;flex-wrap:wrap}
+  .guide .gl{font-size:11.5px;font-weight:700;color:var(--navy);white-space:nowrap}
+  .gstep{display:flex;align-items:center;gap:7px;border:1px solid var(--blue-b);background:var(--blue-l);
+         border-radius:16px;padding:4px 12px 4px 5px;font-size:11.5px;color:var(--navy);cursor:pointer}
+  .gstep:hover{background:#dceafa}
+  .gstep .n{width:19px;height:19px;border-radius:50%;background:var(--navy);color:#fff;font-size:10.5px;
+            font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .gstep.done{background:var(--ok-l);border-color:var(--ok-b);color:var(--ok)}
+  .gstep.done .n{background:var(--ok)}
+
+  /* ===== レイアウト ===== */
+  .wrap{display:flex;min-height:calc(100vh - 96px)}
+  .rail{width:86px;background:#edf1f6;border-right:1px solid var(--line);padding-top:6px;flex:0 0 auto}
+  .rail .r{padding:10px 3px;text-align:center;color:#59616b;font-size:10.5px;line-height:1.3;cursor:pointer;
+           border-left:3px solid transparent;position:relative}
+  .rail .r svg.ic{display:block;margin:0 auto 3px;width:21px;height:21px}
+  .rail .r:hover{background:#e3e9f1}
+  .rail .r.on{background:#fff;color:var(--navy);font-weight:700;border-left-color:var(--or)}
+  .rail .r .bdg{position:absolute;top:6px;right:12px;background:var(--ng);color:#fff;font-size:9.5px;
+                font-weight:700;border-radius:9px;padding:1px 5px;min-width:17px}
+  .main{flex:1;min-width:0;padding:16px 20px 48px}
+  @media(max-width:820px){
+    .wrap{display:block}
+    .rail{width:100%;display:flex;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line)}
+    .rail .r{flex:0 0 auto;min-width:86px;border-left:none;border-bottom:3px solid transparent}
+    .rail .r.on{border-bottom-color:var(--or)}
+    .main{padding:14px}
+  }
+  .pg{display:none}
+  .pg.on{display:block}
+
+  /* ===== 共通パーツ ===== */
+  h1.pt{font-size:19px;color:var(--navy);font-weight:700;margin-bottom:3px}
+  p.pd{font-size:12.5px;color:var(--gray);margin-bottom:14px;line-height:1.65}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+  .card>h3{font-size:13.5px;color:var(--navy);font-weight:700;margin-bottom:10px;display:flex;
+           align-items:center;gap:7px;flex-wrap:wrap}
+  .card>h3 .sub{font-size:11px;color:var(--gray2);font-weight:400}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:1050px){.g4{grid-template-columns:repeat(2,1fr)}.g3,.g2{grid-template-columns:1fr}}
+  @media(max-width:620px){.g4{grid-template-columns:1fr}}
+
+  .tag{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;padding:2px 8px;border-radius:11px;
+       border:1px solid var(--line);background:#f7f8fa;color:var(--gray);white-space:nowrap}
+  .tag.b{background:var(--blue-l);border-color:var(--blue-b);color:var(--blue)}
+  .tag.o{background:var(--or-l);border-color:var(--or-b);color:var(--or)}
+  .tag.g{background:var(--ok-l);border-color:var(--ok-b);color:var(--ok)}
+  .tag.y{background:var(--warn-l);border-color:var(--warn-b);color:var(--warn)}
+  .tag.r{background:var(--ng-l);border-color:var(--ng-b);color:var(--ng)}
+  .tag.ai{background:var(--ai-l);border-color:var(--ai-b);color:var(--ai);font-weight:700}
+
+  .btn{background:var(--navy);color:#fff;border:none;border-radius:5px;padding:7px 16px;font-size:12.5px;
+       font-weight:700;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{background:var(--navy2)}
+  .btn.o{background:var(--or)} .btn.o:hover{background:#cf4d05}
+  .btn.g{background:var(--ok)} .btn.g:hover{background:#0c6339}
+  .btn.gh{background:#fff;color:var(--navy);border:1px solid #b9c4d1}
+  .btn.gh:hover{background:#f0f4f9}
+  .btn.sm{padding:5px 11px;font-size:11.5px}
+  .btn:disabled{background:#c3cad3;cursor:default}
+
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th{background:#f2f5f9;color:var(--navy);font-weight:700;text-align:left;padding:8px 9px;
+     border-bottom:1px solid var(--line);white-space:nowrap;font-size:11.5px}
+  td{padding:8px 9px;border-bottom:1px solid #eef1f5;vertical-align:middle}
+  tbody tr:hover{background:#f8fafc}
+  .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .ctr{text-align:center}
+  tr.rowsel{background:#fff6ec !important}
+  tr.clk{cursor:pointer}
+  tr.flash{animation:fl 1.4s ease}
+  @keyframes fl{0%{background:#fff3bf}60%{background:#fff8dd}100%{background:transparent}}
+
+  /* KPI */
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+  .kpi .l{font-size:11px;color:var(--gray);margin-bottom:5px}
+  .kpi .v{font-size:26px;font-weight:700;color:var(--navy);line-height:1.1;font-variant-numeric:tabular-nums}
+  .kpi .v small{font-size:13px;font-weight:700;margin-left:2px}
+  .kpi .d{font-size:10.5px;color:var(--gray2);margin-top:4px}
+  .kpi.up .v{color:var(--ok)}
+
+  /* 信頼度バー */
+  .cf{display:flex;align-items:center;gap:6px;min-width:96px}
+  .cf .bar{flex:1;height:6px;background:#e8ecf1;border-radius:3px;overflow:hidden;min-width:44px}
+  .cf .bar i{display:block;height:100%;border-radius:3px}
+  .cf .pv{font-size:11px;font-variant-numeric:tabular-nums;color:var(--gray);width:30px;text-align:right}
+  .c-hi i{background:var(--ok)} .c-md i{background:var(--warn)} .c-lo i{background:var(--ng)}
+
+  /* ドロワー */
+  .ovl{position:fixed;inset:0;background:rgba(11,37,69,.42);opacity:0;pointer-events:none;
+       transition:opacity .18s;z-index:40}
+  .ovl.on{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:min(880px,96vw);background:var(--bg);
+          box-shadow:-6px 0 26px rgba(11,37,69,.22);transform:translateX(102%);transition:transform .22s;
+          z-index:41;display:flex;flex-direction:column}
+  .drawer.on{transform:none}
+  .dhead{background:var(--navy);color:#fff;padding:11px 16px;display:flex;align-items:center;gap:10px;flex:0 0 auto}
+  .dhead .t{font-size:14px;font-weight:700}
+  .dhead .x{margin-left:auto;background:rgba(255,255,255,.16);border:none;color:#fff;border-radius:5px;
+            width:28px;height:28px;font-size:15px;line-height:1}
+  .dbody{flex:1;overflow:auto;padding:14px 16px 20px}
+  .dfoot{flex:0 0 auto;background:#fff;border-top:1px solid var(--line);padding:11px 16px;display:flex;
+         gap:9px;align-items:center;flex-wrap:wrap}
+  .dfoot .hint{font-size:11px;color:var(--gray2);margin-left:auto}
+  .dcols{display:grid;grid-template-columns:1fr 1.12fr;gap:14px}
+  @media(max-width:820px){.dcols{grid-template-columns:1fr}}
+
+  /* 帳票プレビュー */
+  .inv{background:#fff;border:1px solid var(--line);border-radius:6px;padding:16px 15px;font-size:11.5px;
+       line-height:1.7;position:relative}
+  .inv .ttl{text-align:center;font-size:15px;font-weight:700;letter-spacing:3px;color:var(--ink);
+            border-bottom:2px solid var(--ink);padding-bottom:5px;margin-bottom:11px}
+  .inv .to{font-size:13px;font-weight:700;border-bottom:1px solid var(--ink);display:inline-block;padding:0 22px 2px 2px}
+  .inv .rt{position:absolute;top:52px;right:15px;text-align:right;font-size:10.5px;color:#333;line-height:1.6}
+  .inv table{margin-top:12px;font-size:11px}
+  .inv th{background:#f0f2f5;border:1px solid #ccd2da;padding:4px 6px;font-size:10.5px;color:#333}
+  .inv td{border:1px solid #ccd2da;padding:4px 6px}
+  .inv .tot{margin-top:9px;text-align:right;font-size:13px;font-weight:700}
+  .hl{background:#fff3bf;outline:2px solid #ffd43b;border-radius:2px;padding:0 2px}
+  .hand{font-family:"Yu Gothic",Meiryo,sans-serif;color:#1a53b8;transform:rotate(-3deg);display:inline-block}
+  .scanfx{filter:grayscale(.28) contrast(1.06)}
+  .stamp{position:absolute;bottom:14px;right:18px;border:2px solid #c02d3c;color:#c02d3c;border-radius:50%;
+         width:52px;height:52px;display:flex;align-items:center;justify-content:center;font-size:10px;
+         font-weight:700;transform:rotate(-11deg);opacity:.75;line-height:1.2;text-align:center}
+
+  /* 抽出項目 */
+  .ext{background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .ext .eh{background:#f2f5f9;padding:7px 11px;font-size:11.5px;font-weight:700;color:var(--navy);
+           display:flex;align-items:center;gap:7px}
+  .ext .er{display:grid;grid-template-columns:88px 1fr 104px;gap:8px;align-items:center;padding:7px 11px;
+           border-top:1px solid #eef1f5;font-size:12px}
+  .ext .er .k{color:var(--gray);font-size:11px}
+  .ext .er .v{font-weight:700;word-break:break-all}
+  .ext .er.lo{background:#fdf6f7}
+  .ext .er.md{background:#fffbf2}
+
+  .prop{background:var(--ai-l);border:1px solid var(--ai-b);border-radius:6px;padding:11px 12px;margin-top:12px}
+  .prop .ph{font-size:11.5px;font-weight:700;color:var(--ai);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+  .prop .pr{display:grid;grid-template-columns:80px 1fr;gap:8px;font-size:12px;padding:3px 0;align-items:center}
+  .prop .pr .k{color:#6b5a91;font-size:11px}
+  .prop select{border:1px solid var(--ai-b);border-radius:4px;padding:4px 7px;font-size:12px;
+               background:#fff;color:var(--ink);font-weight:700;max-width:100%}
+  .prop .why{margin-top:9px;font-size:10.5px;color:#6b5a91;background:#fff;border-radius:4px;padding:6px 8px;
+             line-height:1.55}
+
+  .note{background:var(--warn-l);border:1px solid var(--warn-b);border-radius:6px;padding:9px 11px;
+        font-size:11.5px;color:#7a5b00;line-height:1.6;margin-top:10px}
+  .note.r{background:var(--ng-l);border-color:var(--ng-b);color:#8f2431}
+  .note.g{background:var(--ok-l);border-color:var(--ok-b);color:#0b5c34}
+  .note.b{background:var(--blue-l);border-color:var(--blue-b);color:var(--navy)}
+
+  /* トースト */
+  #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,26px);z-index:60;opacity:0;
+         transition:.22s;pointer-events:none;max-width:min(680px,94vw)}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+  #toast .tw{background:var(--navy);color:#fff;border-radius:8px;padding:12px 17px;font-size:12.5px;
+             line-height:1.65;box-shadow:0 8px 26px rgba(11,37,69,.32);display:flex;gap:11px;align-items:flex-start}
+  #toast .tw .ib{width:26px;height:26px;border-radius:50%;background:var(--ok);display:flex;
+                 align-items:center;justify-content:center;flex:0 0 auto}
+  #toast b{color:#ffd8a8}
+
+  /* チャート */
+  .chart{width:100%;height:186px}
+  .lgd{display:flex;gap:14px;font-size:11px;color:var(--gray);margin-top:6px;flex-wrap:wrap}
+  .lgd i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+  .flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+  .flow .fs{flex:1;min-width:118px;background:#fff;border:1px solid var(--line);border-radius:6px;
+            padding:10px 9px;text-align:center;font-size:11.5px;font-weight:700;color:var(--navy);line-height:1.4}
+  .flow .fs .s{display:block;font-weight:400;color:var(--gray2);font-size:10.5px;margin-top:3px}
+  .flow .fa{display:flex;align-items:center;color:#b6c1cf;padding:0 5px;font-size:15px}
+  .flow .fs.on{background:var(--ok-l);border-color:var(--ok-b);color:var(--ok)}
+
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12px}
+  .kv .k{color:var(--gray);white-space:nowrap}
+  .kv .v{font-weight:700}
+  ul.bl{list-style:none;font-size:12px;line-height:1.85}
+  ul.bl li{padding-left:15px;position:relative}
+  ul.bl li:before{content:"";position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:1px;background:var(--or)}
+  .foot{padding:16px 20px 30px;font-size:11px;color:var(--gray2);line-height:1.7;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="appbar">
+  <div class="brand"><span class="bx">◆</span> 経理AIコンソール</div>
+  <div class="orgbox">
+    <svg class="ic sm" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h2m2 0h2M9 13h2m2 0h2M9 17h6"/></svg>
+    法人
+    <select id="orgSel"></select>
+  </div>
+  <div class="sp"></div>
+  <div class="who">経理担当（一般）<br><span id="whoOrg"></span></div>
+  <div class="me">経理</div>
+</div>
+
+<div class="demoban">
+  <b>UIシミュレーションデモ</b>
+  <span>実際の会計ソフト・銀行・AIサービスには接続していません。表示される社名・拠点名・金額・日付はすべて<b>架空のサンプル</b>です。</span>
+</div>
+
+<div class="guide">
+  <span class="gl">＼ 見どころ ／</span>
+  <div class="gstep" id="gs1" onclick="goGuide(1)"><span class="n">1</span>要確認を1件承認する</div>
+  <div class="gstep" id="gs2" onclick="goGuide(2)"><span class="n">2</span>新規取引先を登録 → 学習が効く</div>
+  <div class="gstep" id="gs3" onclick="goGuide(3)"><span class="n">3</span>法人を切り替える（横展開）</div>
+</div>
+
+<div class="wrap">
+  <nav class="rail" id="rail"></nav>
+  <main class="main">
+
+    <!-- ========== 要確認キュー ========== -->
+    <section class="pg on" id="pg-queue">
+      <h1 class="pt">仕入請求書：AI読み取りと要確認キュー</h1>
+      <p class="pd">受領した請求書をAIが読み取り、<b>確信度</b>に応じて「自動確定／要確認／人が入力」へ自動で振り分けます。人が触るのは要確認以下だけです。</p>
+
+      <div class="grid g4" style="margin-bottom:14px">
+        <div class="kpi"><div class="l">今月の対象明細</div><div class="v" id="k-total">0<small>件</small></div><div class="d">受領〜確定までを一元管理</div></div>
+        <div class="kpi up"><div class="l">自動確定率</div><div class="v" id="k-auto">0<small>%</small></div><div class="d" id="k-autod">人の確認を要さず処理</div></div>
+        <div class="kpi"><div class="l">要確認・人手 残</div><div class="v" id="k-rest">0<small>件</small></div><div class="d">この分だけを人が見る</div></div>
+        <div class="kpi"><div class="l">誤判別率（実測）</div><div class="v" id="k-err">0.6<small>%</small></div><div class="d">自動確定後に訂正された割合</div></div>
+      </div>
+
+      <div class="card">
+        <h3><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          振り分けルール <span class="sub">確信度としきい値はいつでも変更できます（設定はシステム側に保持）</span></h3>
+        <div class="flow">
+          <div class="fs">確信度 95%以上<span class="s">自動確定（人の確認なし）</span></div>
+          <div class="fa">▶</div>
+          <div class="fs">確信度 70〜95%<span class="s">要確認キュー（ワンクリック承認）</span></div>
+          <div class="fa">▶</div>
+          <div class="fs">70%未満・新規取引先<span class="s">人が入力 → そのまま辞書に登録</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3><svg class="ic" viewBox="0 0 24 24"><path d="M14 3v5h5M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+          受領した請求書 <span class="sub" id="q-sub"></span></h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr>
+              <th style="width:64px">受領日</th><th>取引先</th><th style="width:96px">請求No</th>
+              <th style="width:64px" class="ctr">形式</th><th style="width:96px" class="num">金額(税込)</th>
+              <th style="width:118px">読み取り信頼度</th><th>AIの仕訳提案</th><th style="width:96px" class="ctr">状態</th>
+            </tr></thead>
+            <tbody id="q-body"></tbody>
+          </table>
+        </div>
+        <div class="note b" style="margin-top:12px">
+          行をクリックすると、AIが読み取った内容と仕訳提案を確認できます。<b>金額の決定・特例対応・対外提出の承認は人が行う</b>設計です（AIは候補と根拠を出すところまで）。
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 入金消込 ========== -->
+    <section class="pg" id="pg-match">
+      <h1 class="pt">入金消込：銀行明細 × 請求台帳の自動突合</h1>
+      <p class="pd">振込名義の揺れ（法人格の略・カナ表記・部署名付き）を辞書で吸収し、突合候補を提示します。判断が要るのは不一致分だけです。</p>
+
+      <div class="grid g4" style="margin-bottom:14px">
+        <div class="kpi"><div class="l">当月入金</div><div class="v">38<small>件</small></div><div class="d">銀行明細から自動取込</div></div>
+        <div class="kpi up"><div class="l">自動消込</div><div class="v">32<small>件</small></div><div class="d">完全一致・名義辞書一致</div></div>
+        <div class="kpi"><div class="l">要確認</div><div class="v">4<small>件</small></div><div class="d">分割入金・手数料差引など</div></div>
+        <div class="kpi"><div class="l">未消込</div><div class="v">2<small>件</small></div><div class="d">請求側に該当なし</div></div>
+      </div>
+
+      <div class="card">
+        <h3><svg class="ic" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></svg> 突合結果</h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr>
+              <th style="width:62px">入金日</th><th style="width:210px">銀行明細（振込名義）</th>
+              <th style="width:96px" class="num">入金額</th><th>請求台帳の突合候補</th>
+              <th style="width:96px" class="num">請求額</th><th style="width:150px">AIの判定</th><th style="width:86px" class="ctr">操作</th>
+            </tr></thead>
+            <tbody id="m-body"></tbody>
+          </table>
+        </div>
+        <div class="note" style="margin-top:12px">
+          振込名義の対応は<b>名義辞書</b>としてシステム側に保持します。1度ひもづければ、翌月以降は同じ名義で自動消込されます（担当者の記憶に依存しません）。
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 経費精算 ========== -->
+    <section class="pg" id="pg-expense">
+      <h1 class="pt">経費精算：領収書の読み取りと規程チェック</h1>
+      <p class="pd">領収書画像から費目・金額・日付を抽出し、社内規程に照らして<b>違反の可能性</b>を自動で指摘します。可否の判断そのものは人が行います。</p>
+
+      <div class="card">
+        <h3><svg class="ic" viewBox="0 0 24 24"><path d="M12 2v20M5 5h14M5 19h14"/></svg>
+          申請一覧 <span class="sub">AIの指摘は「注意喚起」であり、否認の自動決定はしません</span></h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr>
+              <th style="width:62px">申請日</th><th style="width:96px">申請者</th><th style="width:96px">費目</th>
+              <th style="width:88px" class="num">金額</th><th>AIの指摘</th><th style="width:104px" class="ctr">状態</th>
+            </tr></thead>
+            <tbody id="e-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid g3">
+        <div class="card"><h3>チェックしている規程</h3>
+          <ul class="bl">
+            <li>会議費・交際費の1人あたり上限</li>
+            <li>同一日・同一店舗の重複申請</li>
+            <li>領収書の宛名相違・宛名なし</li>
+            <li>深夜帰宅タクシーの理由記載</li>
+            <li>インボイス登録番号の有無</li>
+          </ul></div>
+        <div class="card"><h3>人が残す判断</h3>
+          <ul class="bl">
+            <li>例外の可否（上長承認で認めるか）</li>
+            <li>取引先都合の特例対応</li>
+            <li>規程そのものの改定要否</li>
+          </ul></div>
+        <div class="card"><h3>置き換える対象</h3>
+          <ul class="bl">
+            <li>Excel精算書の手集計</li>
+            <li>担当者ごとの個人スクリプト</li>
+            <li>紙の領収書の目視チェック</li>
+          </ul>
+          <div class="note r" style="margin-top:9px">個人しか動かせない仕組みは資産と見なさず、標準機能へ置き換えます。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== AI精度 ========== -->
+    <section class="pg" id="pg-kpi">
+      <h1 class="pt">AI精度：測り方と、人の確認を省いてよい範囲</h1>
+      <p class="pd">明細単位でログを取り、<b>自動確定率</b>と<b>誤判別率</b>を週次で計測します。誤判別率が基準を超えた勘定科目・取引先は、自動確定の対象から一時的に外します。</p>
+
+      <div class="grid g2">
+        <div class="card">
+          <h3>自動確定率の推移 <span class="sub">辞書の蓄積にともなって上がる</span></h3>
+          <svg class="chart" id="ch1" viewBox="0 0 520 186" preserveAspectRatio="none"></svg>
+          <div class="lgd"><span><i style="background:#1c5fa8"></i>自動確定率</span><span><i style="background:#e8590c"></i>要確認率</span><span><i style="background:#c02d3c"></i>誤判別率</span></div>
+        </div>
+        <div class="card">
+          <h3>対象別の精度 <span class="sub">初期値は想定、現在値は実測</span></h3>
+          <table>
+            <thead><tr><th>対象</th><th class="ctr" style="width:74px">初期</th><th class="ctr" style="width:74px">現在</th><th class="ctr" style="width:80px">誤判別率</th></tr></thead>
+            <tbody>
+              <tr><td>仕入請求書の項目抽出</td><td class="ctr">87%</td><td class="ctr"><b style="color:var(--ok)">96%</b></td><td class="ctr">0.4%</td></tr>
+              <tr><td>勘定科目・部門・税区分の判別</td><td class="ctr">74%</td><td class="ctr"><b style="color:var(--ok)">91%</b></td><td class="ctr">0.9%</td></tr>
+              <tr><td>入金消込の突合候補</td><td class="ctr">80%</td><td class="ctr"><b style="color:var(--ok)">95%</b></td><td class="ctr">0.3%</td></tr>
+              <tr><td>経費の規程違反チェック</td><td class="ctr">90%</td><td class="ctr"><b style="color:var(--ok)">96%</b></td><td class="ctr">0.5%</td></tr>
+            </tbody>
+          </table>
+          <div class="note g" style="margin-top:11px">
+            取引先の上位2割で明細の約8割を占めるため、<b>反復取引の様式が辞書化されるほど精度は収束</b>します。数値は本デモ用のサンプルです。
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>誤判別が次に活きる仕組み（学習ループ）</h3>
+        <div class="flow">
+          <div class="fs">AIが判定<span class="s">確信度つきで候補を提示</span></div><div class="fa">▶</div>
+          <div class="fs">人が訂正<span class="s">要確認キューで修正</span></div><div class="fa">▶</div>
+          <div class="fs">訂正ログを保存<span class="s">いつ誰が何を直したか</span></div><div class="fa">▶</div>
+          <div class="fs">辞書・ルールを更新<span class="s">取引先別／摘要別</span></div><div class="fa">▶</div>
+          <div class="fs on">次回から自動確定<span class="s">同一パターンは人を通さない</span></div>
+        </div>
+        <div class="note b" style="margin-top:12px">
+          学習は<b>社内の辞書と過去仕訳の蓄積</b>で行います。外部AIサービスへは処理のたびに帳票を送るだけで、送信データをモデルの再学習に使わせない契約形態のみを採用します。
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 法人プロファイル ========== -->
+    <section class="pg" id="pg-profile">
+      <h1 class="pt">法人プロファイル：差異を「設定」で吸収する</h1>
+      <p class="pd">法人ごとに違う勘定科目・単価体系・締め日・施設構成は、すべて<b>設定</b>として持ちます。横展開のたびに個別開発は行いません。上部の法人セレクタを切り替えて、設定だけが入れ替わる様子をご確認ください。</p>
+
+      <div class="card" style="border-color:var(--or-b);background:var(--or-l)">
+        <h3 style="color:var(--or)">現在表示中の法人</h3>
+        <div class="kv" id="p-head"></div>
+      </div>
+
+      <div class="grid g2">
+        <div class="card"><h3>勘定科目マッピング <span class="sub">標準科目 ⇄ 法人ごとの科目</span></h3>
+          <table><thead><tr><th>標準科目（内部）</th><th>この法人での科目名</th><th class="ctr" style="width:112px">税区分</th></tr></thead>
+            <tbody id="p-acct"></tbody></table></div>
+        <div class="card"><h3>単価体系・締め日 <span class="sub">業界固有の条件をここで吸収</span></h3>
+          <div class="kv" id="p-price"></div>
+          <div class="note" style="margin-top:11px" id="p-note"></div></div>
+      </div>
+
+      <div class="grid g2">
+        <div class="card"><h3>部門・施設マスタ <span class="sub">部門別PLの集計単位</span></h3>
+          <div id="p-sites" style="display:flex;gap:7px;flex-wrap:wrap"></div></div>
+        <div class="card"><h3>連携と権限 <span class="sub">会計ソフトを限定しない設計</span></h3>
+          <div class="kv" id="p-link"></div></div>
+      </div>
+
+      <div class="card">
+        <h3>横展開に必要な作業（1法人あたり 5人日）</h3>
+        <table>
+          <thead><tr><th>導入ステップ</th><th>作業内容</th><th class="ctr" style="width:74px">人日</th></tr></thead>
+          <tbody>
+            <tr><td>1. 事前ヒアリング・現状確認</td><td>会計ソフト／銀行／勤怠／締め日／施設構成の棚卸し</td><td class="ctr">1.0</td></tr>
+            <tr><td>2. 法人プロファイル設定</td><td>勘定科目マッピング・単価体系・部門/施設マスタの登録</td><td class="ctr">1.5</td></tr>
+            <tr><td>3. 接続設定</td><td>会計ソフト出力形式・銀行明細取込・勤怠連携の設定</td><td class="ctr">1.0</td></tr>
+            <tr><td>4. 並行運用テスト</td><td>1ヶ月分の実データで既存業務と突合し、精度と差異を確認</td><td class="ctr">1.0</td></tr>
+            <tr><td>5. 操作教育・引き渡し</td><td>現場担当者への操作説明、手順書・運用ルールの引き渡し</td><td class="ctr">0.5</td></tr>
+            <tr style="background:#fff8e1"><td><b>合計</b></td><td>施設10か所程度・会計ソフト1種の標準的な法人を想定</td><td class="ctr"><b>5.0</b></td></tr>
+          </tbody>
+        </table>
+        <div class="note g" style="margin-top:11px">
+          法人ごとにデータは分離され、権限はグループで管理します。<b>コード変更をともなう個別開発は発生しません。</b>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div class="foot">
+  経理・会計まわり半自動化 管理画面デモ（汎用サンプル）｜制作：株式会社デジライズ<br>
+  本デモはUIシミュレーションです。掲載の社名・拠点名・金額・日付はすべて架空であり、実在の企業・団体とは関係ありません。
+</div>
+
+<div class="ovl" id="ovl" onclick="closeDrawer()"></div>
+<aside class="drawer" id="drawer">
+  <div class="dhead">
+    <svg class="ic" viewBox="0 0 24 24"><path d="M14 3v5h5M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+    <div class="t" id="d-title">請求書の確認</div>
+    <button class="x" onclick="closeDrawer()">✕</button>
+  </div>
+  <div class="dbody" id="d-body"></div>
+  <div class="dfoot" id="d-foot"></div>
+</aside>
+
+<div id="toast"><div class="tw"><div class="ib"><svg class="ic sm" viewBox="0 0 24 24" style="stroke:#fff"><path d="M20 6L9 17l-5-5"/></svg></div><div id="toast-t"></div></div></div>
+
+<script>
+/* ============================================================
+   デモ用データ（すべて架空）
+   ============================================================ */
+const yen = n => n.toLocaleString('ja-JP');
+
+const ORGS = {
+  self: {
+    label:"自社（第1号導入先）｜給食事業・多拠点",
+    short:"自社（給食事業）",
+    badge:"実証環境",
+    soft:"会計ソフトA（標準CSV連携）",
+    bank:"地方銀行1行・信用金庫1行（明細CSV取込）",
+    kintai:"勤怠SaaS（API連携）",
+    close:"月末締め／翌月10日 請求書発行",
+    pay:"翌々月5日 支払",
+    price:[["委託契約単価","施設ごとに個別単価（朝食・昼食・夕食の3区分）"],
+           ["加算","治療食加算／行事食加算／早出遅出加算"],
+           ["変動要素","日々の食数変動を当月実績で精算"]],
+    note:"月末締め翌月請求・食数変動・委託単価という業界固有の条件は、すべて設定値として保持します。",
+    sites:["本社","第1工場","第2工場","東事務所","給食センター","福祉事業所A","福祉事業所B"],
+    accts:[["仕入（食材）","仕入高","課税仕入 8%"],["仕入（消耗品）","消耗品費","課税仕入 10%"],
+           ["物流","荷造運賃","課税仕入 10%"],["委託","業務委託費","課税仕入 10%"],
+           ["設備","工具器具備品","課税仕入 10%"]],
+    perm:"閲覧21名／承認4名／管理2名",
+    rows:[
+      {d:"08/21", v:"丸和食品 株式会社", vk:"ﾏﾙﾜｼﾖｸﾋﾝ(ｶ", no:"MK-25081", amt:842160, fmt:"PDF", cf:98,
+       acct:"仕入高", dept:"第1工場", tax:"課税仕入 8%", st:"auto", grp:"maruwa",
+       why:"過去24件すべて同一科目・同一部門で確定。様式もテンプレート登録済み。",
+       items:[["業務用米 5kg×40","¥118,800"],["冷凍野菜ミックス 2kg×60","¥97,200"],["鶏もも肉 2kg×80","¥386,400"],["調味料一式","¥239,760"]]},
+      {d:"08/21", v:"中央青果 株式会社", vk:"ﾁﾕｳｵｳｾｲｶ(ｶ", no:"C-8-1420", amt:316440, fmt:"PDF", cf:97,
+       acct:"仕入高", dept:"給食センター", tax:"課税仕入 8%", st:"auto", grp:"chuo",
+       why:"過去18件すべて同一科目。部門は納品先住所から判定。",
+       items:[["キャベツ 10kg×12","¥62,400"],["人参 10kg×10","¥48,000"],["玉ねぎ 20kg×8","¥89,600"],["季節野菜セット","¥116,440"]]},
+      {d:"08/20", v:"東洋精肉 株式会社", vk:"ﾄｳﾖｳｾｲﾆｸ(ｶ", no:"TY-0819-2", amt:558900, fmt:"PDF", cf:96,
+       acct:"仕入高", dept:"第2工場", tax:"課税仕入 8%", st:"auto", grp:"toyo",
+       why:"過去31件すべて同一科目。軽減税率の適用も一貫。",
+       items:[["豚ロース 2kg×45","¥243,000"],["牛小間 1kg×30","¥187,500"],["挽肉 2kg×24","¥128,400"]]},
+      {d:"08/20", v:"大栄水産 株式会社", vk:"ﾀﾞｲｴｲｽｲｻﾝ(ｶ", no:"—", amt:274300, fmt:"紙スキャン", cf:78,
+       acct:"仕入高", dept:"第1工場", tax:"課税仕入 8%", st:"review", grp:"daiei", scan:true, hand:true,
+       why:"取引先・日付・明細は高精度で抽出。ただし合計金額に手書きの訂正があり、AIでは確定できません。",
+       flag:"手書きで訂正された金額があります。原本を確認のうえ、金額をご確定ください。",
+       items:[["生鮮魚 詰合せ","¥168,000"],["冷凍えび 1kg×12","¥74,400"],["練り物セット","¥31,900"]]},
+      {d:"08/19", v:"サンライズ乳業 株式会社", vk:"ｻﾝﾗｲｽﾞﾆﾕｳｷﾞﾖｳ(ｶ", no:"SR-118842", amt:198720, fmt:"PDF", cf:99,
+       acct:"仕入高", dept:"給食センター", tax:"課税仕入 8%", st:"auto", grp:"sunrise",
+       why:"過去29件すべて同一科目。請求様式は完全定型。",
+       items:[["牛乳 200ml×1,200","¥120,000"],["ヨーグルト 90g×800","¥78,720"]]},
+      {d:"08/19", v:"山手包装資材 株式会社", vk:"ﾔﾏﾃﾎｳｿｳｼｻﾞｲ(ｶ", no:"YM-2508-07", amt:86460, fmt:"紙スキャン", cf:82,
+       acct:"消耗品費", dept:"第2工場", tax:"課税仕入 10%", st:"review", grp:"yamate", scan:true,
+       why:"スキャン画質の影響で明細行の商品名が一部かすれています。金額・合計は抽出できています。",
+       flag:"明細2行目の商品名が読み取れませんでした。科目判定には影響しませんが、内容をご確認ください。",
+       items:[["使い捨て手袋 100枚×40","¥34,800"],["●●●●ラップ 30m×24","¥19,200"],["食品用トレー 500枚×6","¥32,460"]]},
+      {d:"08/18", v:"みなと運送 株式会社", vk:"ﾐﾅﾄｳﾝｿｳ(ｶ", no:"MN-08-334", amt:132000, fmt:"PDF", cf:95,
+       acct:"荷造運賃", dept:"本社", tax:"課税仕入 10%", st:"auto", grp:"minato",
+       why:"摘要「配送料」から荷造運賃と判定。過去14件と一致。",
+       items:[["8月分 定期配送料","¥120,000"],["時間外配送 4回","¥12,000"]]},
+      {d:"08/18", v:"北斗厨房機器 株式会社", vk:"ﾎｸﾄﾁﾕｳﾎﾞｳｷｷ(ｶ", no:"HK-4471", amt:286000, fmt:"PDF", cf:71,
+       acct:"工具器具備品", dept:"第1工場", tax:"課税仕入 10%", st:"review", grp:"hokuto",
+       why:"単価10万円超のため資産計上の可能性があります。修繕費・消耗品費との判別は金額と用途によるため、人の判断が必要です。",
+       flag:"10万円を超える備品です。資産計上／費用計上のご判断をお願いします（税務判断は顧問税理士の領域）。",
+       items:[["業務用スチームコンベクション 修理部品","¥86,000"],["冷蔵ショーケース 1台","¥200,000"]]},
+      {d:"08/17", v:"新星フーズサービス 株式会社", vk:"ｼﾝｾｲﾌｰｽﾞｻｰﾋﾞｽ(ｶ", no:"SF-0812", amt:154440, fmt:"写真", cf:44,
+       acct:"", dept:"", tax:"", st:"manual", grp:"shinsei", newv:true, scan:true, lead:true,
+       why:"初めての取引先のため、過去の仕訳実績がありません。今回だけ人が科目を指定してください。次回以降は自動で提案します。",
+       flag:"新規取引先です。ここで指定した科目・部門・税区分が、この取引先の辞書として登録されます。",
+       items:[["業務用調味料セット","¥68,040"],["だしパック 50袋×12","¥52,800"],["乾物詰合せ","¥33,600"]]},
+      {d:"08/17", v:"新星フーズサービス 株式会社", vk:"ｼﾝｾｲﾌｰｽﾞｻｰﾋﾞｽ(ｶ", no:"SF-0813", amt:98600, fmt:"写真", cf:46,
+       acct:"", dept:"", tax:"", st:"manual", grp:"shinsei", newv:true, scan:true,
+       why:"同一取引先の未登録分です。1件目を確定すると、この明細も自動で判定できるようになります。",
+       items:[["乾麺 2kg×20","¥54,000"],["缶詰 24缶×8","¥44,600"]]},
+      {d:"08/16", v:"新星フーズサービス 株式会社", vk:"ｼﾝｾｲﾌｰｽﾞｻｰﾋﾞｽ(ｶ", no:"SF-0801", amt:212300, fmt:"写真", cf:41,
+       acct:"", dept:"", tax:"", st:"manual", grp:"shinsei", newv:true, scan:true,
+       why:"同一取引先の未登録分です。1件目を確定すると、この明細も自動で判定できるようになります。",
+       items:[["冷凍食品 詰合せ","¥138,000"],["業務用油 16.5kg×6","¥74,300"]]},
+      {d:"08/16", v:"丸和食品 株式会社", vk:"ﾏﾙﾜｼﾖｸﾋﾝ(ｶ", no:"MK-25074", amt:611280, fmt:"PDF", cf:98,
+       acct:"仕入高", dept:"第2工場", tax:"課税仕入 8%", st:"auto", grp:"maruwa",
+       why:"過去24件すべて同一科目・同一部門で確定。",
+       items:[["業務用米 5kg×28","¥83,160"],["冷凍野菜ミックス 2kg×40","¥64,800"],["鶏むね肉 2kg×90","¥463,320"]]},
+      {d:"08/15", v:"中央青果 株式会社", vk:"ﾁﾕｳｵｳｾｲｶ(ｶ", no:"C-8-1387", amt:288900, fmt:"PDF", cf:97,
+       acct:"仕入高", dept:"第1工場", tax:"課税仕入 8%", st:"auto", grp:"chuo",
+       why:"過去18件すべて同一科目。",
+       items:[["白菜 15kg×8","¥52,800"],["ほうれん草 5kg×14","¥96,600"],["果物 詰合せ","¥139,500"]]}
+    ]
+  },
+
+  hosp: {
+    label:"導入先1｜医療法人（病院給食）",
+    short:"導入先1（医療法人）",
+    badge:"横展開",
+    soft:"会計ソフトB（API連携）",
+    bank:"都市銀行1行（明細API取込）",
+    kintai:"勤怠SaaS（CSV連携）",
+    close:"20日締め／当月末 請求書発行",
+    pay:"翌月末 支払",
+    price:[["委託契約単価","病棟区分ごとの1食単価（一般食・特別食）"],
+           ["加算","特別食加算／栄養管理加算／休日加算"],
+           ["変動要素","入院患者数の日次変動で食数が決まる"]],
+    note:"締め日が20日、科目名が「給食材料費」など、自社とは異なる条件も設定だけで吸収しています。",
+    sites:["本部","本院 一般病棟","本院 療養病棟","分院","栄養管理室"],
+    accts:[["仕入（食材）","給食材料費","課税仕入 8%"],["仕入（消耗品）","診療材料費","課税仕入 10%"],
+           ["物流","運搬費","課税仕入 10%"],["委託","給食委託費","課税仕入 10%"],
+           ["設備","器械備品費","課税仕入 10%"]],
+    perm:"閲覧12名／承認3名／管理1名",
+    rows:[
+      {d:"08/20", v:"共栄医療フーズ 株式会社", vk:"ｷﾖｳｴｲｲﾘﾖｳﾌｰｽﾞ(ｶ", no:"KE-8-221", amt:1284000, fmt:"PDF", cf:97,
+       acct:"給食材料費", dept:"本院 一般病棟", tax:"課税仕入 8%", st:"auto", grp:"kyoei",
+       why:"過去16件すべて同一科目。病棟区分は納品明細から判定。",
+       items:[["一般食材料 8月前半","¥842,000"],["特別食材料 8月前半","¥442,000"]]},
+      {d:"08/20", v:"アオイ薬品資材 株式会社", vk:"ｱｵｲﾔｸﾋﾝｼｻﾞｲ(ｶ", no:"AO-3391", amt:167400, fmt:"PDF", cf:96,
+       acct:"診療材料費", dept:"栄養管理室", tax:"課税仕入 10%", st:"auto", grp:"aoi",
+       why:"過去9件すべて同一科目。",
+       items:[["使い捨てエプロン 200枚×6","¥62,400"],["消毒用品一式","¥105,000"]]},
+      {d:"08/19", v:"みどり配送 株式会社", vk:"ﾐﾄﾞﾘﾊｲｿｳ(ｶ", no:"MD-0812", amt:96800, fmt:"紙スキャン", cf:83,
+       acct:"運搬費", dept:"本部", tax:"課税仕入 10%", st:"review", grp:"midori", scan:true,
+       why:"スキャンの傾きにより日付欄の読み取り信頼度が下がっています。金額・取引先は確定できています。",
+       flag:"請求日の読み取り信頼度が基準未満です。日付をご確認ください。",
+       items:[["8月分 配送料","¥88,000"],["時間外対応","¥8,800"]]},
+      {d:"08/18", v:"新星フーズサービス 株式会社", vk:"ｼﾝｾｲﾌｰｽﾞｻｰﾋﾞｽ(ｶ", no:"SF-0798", amt:143000, fmt:"PDF", cf:93,
+       acct:"給食材料費", dept:"分院", tax:"課税仕入 8%", st:"review", grp:"shinsei",
+       why:"取引先辞書には登録済みですが、この法人では初回の取引です。科目の初回確認をお願いします。",
+       flag:"法人をまたぐ辞書の共有は行いません。法人ごとに独立して学習します。",
+       items:[["乾物・調味料 詰合せ","¥143,000"]]},
+      {d:"08/18", v:"共栄医療フーズ 株式会社", vk:"ｷﾖｳｴｲｲﾘﾖｳﾌｰｽﾞ(ｶ", no:"KE-8-208", amt:1102400, fmt:"PDF", cf:98,
+       acct:"給食材料費", dept:"本院 療養病棟", tax:"課税仕入 8%", st:"auto", grp:"kyoei",
+       why:"過去16件すべて同一科目。",
+       items:[["一般食材料 7月後半","¥760,000"],["特別食材料 7月後半","¥342,400"]]},
+      {d:"08/17", v:"サンライズ乳業 株式会社", vk:"ｻﾝﾗｲｽﾞﾆﾕｳｷﾞﾖｳ(ｶ", no:"SR-118790", amt:224400, fmt:"PDF", cf:99,
+       acct:"給食材料費", dept:"本院 一般病棟", tax:"課税仕入 8%", st:"auto", grp:"sunrise",
+       why:"様式は完全定型。過去12件と一致。",
+       items:[["牛乳 200ml×1,400","¥140,000"],["流動食用飲料 125ml×600","¥84,400"]]}
+    ]
+  },
+
+  welf: {
+    label:"導入先2｜社会福祉法人（介護施設）",
+    short:"導入先2（社会福祉法人）",
+    badge:"横展開",
+    soft:"会計ソフトC（福祉会計・標準CSV連携）",
+    bank:"信用金庫2行（明細CSV取込）",
+    kintai:"勤怠SaaS（CSV連携）",
+    close:"月末締め／翌月5日 請求書発行",
+    pay:"翌月25日 支払",
+    price:[["委託契約単価","施設種別ごとの1日単価（入所・通所）"],
+           ["加算","療養食加算／栄養マネジメント加算"],
+           ["変動要素","通所利用者数の日次変動"]],
+    note:"福祉会計特有の拠点区分（サービス区分）にも、部門マスタの階層設定で対応します。",
+    sites:["法人本部","特養ホーム","デイサービス","グループホーム","居宅介護支援"],
+    accts:[["仕入（食材）","給食費","課税仕入 8%"],["仕入（消耗品）","介護用品費","課税仕入 10%"],
+           ["物流","車輌費","課税仕入 10%"],["委託","業務委託費","課税仕入 10%"],
+           ["設備","器具及び備品","課税仕入 10%"]],
+    perm:"閲覧8名／承認2名／管理1名",
+    rows:[
+      {d:"08/21", v:"のぞみ食材 株式会社", vk:"ﾉｿﾞﾐｼﾖｸｻﾞｲ(ｶ", no:"NZ-2508-3", amt:428600, fmt:"PDF", cf:96,
+       acct:"給食費", dept:"特養ホーム", tax:"課税仕入 8%", st:"auto", grp:"nozomi",
+       why:"過去11件すべて同一科目。拠点区分は納品先から判定。",
+       items:[["主食・副食材料 8月分","¥341,000"],["療養食用食材","¥87,600"]]},
+      {d:"08/20", v:"ケアサプライ東和 株式会社", vk:"ｹｱｻﾌﾟﾗｲﾄｳﾜ(ｶ", no:"CT-7742", amt:118800, fmt:"PDF", cf:95,
+       acct:"介護用品費", dept:"デイサービス", tax:"課税仕入 10%", st:"auto", grp:"caret",
+       why:"過去7件すべて同一科目。",
+       items:[["紙おむつ 各サイズ","¥76,800"],["清拭タオル 100枚×6","¥42,000"]]},
+      {d:"08/19", v:"高橋商事 株式会社", vk:"ﾀｶﾊｼｼﾖｳｼﾞ(ｶ", no:"—", amt:64900, fmt:"写真", cf:52,
+       acct:"", dept:"", tax:"", st:"manual", grp:"takahashi", newv:true, scan:true,
+       why:"初めての取引先です。請求書番号の記載がなく、写真の傾きも大きいため、人の入力をお願いします。",
+       flag:"新規取引先かつ請求No欄なし。社内採番のルールに従って番号を付与します。",
+       items:[["行事食用 菓子・飲料","¥38,900"],["消耗品","¥26,000"]]},
+      {d:"08/18", v:"みなと運送 株式会社", vk:"ﾐﾅﾄｳﾝｿｳ(ｶ", no:"MN-08-318", amt:44000, fmt:"PDF", cf:94,
+       acct:"車輌費", dept:"法人本部", tax:"課税仕入 10%", st:"auto", grp:"minato",
+       why:"摘要「送迎車輌 燃料」から車輌費と判定。",
+       items:[["送迎車輌 燃料代 8月分","¥44,000"]]},
+      {d:"08/17", v:"のぞみ食材 株式会社", vk:"ﾉｿﾞﾐｼﾖｸｻﾞｲ(ｶ", no:"NZ-2508-1", amt:186200, fmt:"PDF", cf:96,
+       acct:"給食費", dept:"グループホーム", tax:"課税仕入 8%", st:"auto", grp:"nozomi",
+       why:"過去11件すべて同一科目。",
+       items:[["主食・副食材料 8月前半","¥186,200"]]}
+    ]
+  }
+};
+
+const MATCH = [
+  {d:"08/22", nm:"ｶ)ﾋｶﾘｶｲｺﾞｾﾝﾀｰ", amt:1284000, bill:"光介護センター 様｜請求 #INV-2507-118", bamt:1284000,
+   jd:"完全一致", cls:"g", act:"自動消込済"},
+  {d:"08/22", nm:"ｼﾔ)ｱｵｿﾞﾗﾌｸｼｶｲ", amt:864300, bill:"社会福祉法人あおぞら福祉会 様｜請求 #INV-2507-092", bamt:864300,
+   jd:"名義辞書で一致（法人格の略）", cls:"g", act:"自動消込済"},
+  {d:"08/21", nm:"ﾄｳﾎｸｾｲｶﾂｷﾖｳﾄﾞｳ", amt:531560, bill:"東北生活協同組合 様｜請求 #INV-2507-104", bamt:532000,
+   jd:"440円少ない（振込手数料の差引と推定）", cls:"y", act:"確認"},
+  {d:"08/21", nm:"ﾒﾃﾞｲｶﾙｻﾎﾟｰﾄ)ｶ", amt:600000, bill:"メディカルサポート株式会社 様｜請求 #INV-2507-088（¥1,240,000）", bamt:1240000,
+   jd:"分割入金の1回目と推定（残 ¥640,000）", cls:"y", act:"確認"},
+  {d:"08/20", nm:"ｻｸﾗﾜｶﾊﾞｴﾝ", amt:322400, bill:"さくら若葉園 様｜請求 #INV-2507-101", bamt:322400,
+   jd:"完全一致", cls:"g", act:"自動消込済"},
+  {d:"08/20", nm:"ﾀﾅｶ ﾀﾛｳ", amt:48000, bill:"該当する請求が見つかりません", bamt:null,
+   jd:"個人名義。前受金または誤入金の可能性", cls:"r", act:"要調査"},
+  {d:"08/19", nm:"ｶ)ﾆｼﾞﾉｵｶﾌｸｼｶｲ ｹｲﾘﾌﾞ", amt:756800, bill:"虹の丘福祉会 様｜請求 #INV-2507-096", bamt:756800,
+   jd:"名義辞書で一致（部署名付き）", cls:"g", act:"自動消込済"}
+];
+
+const EXPENSE = [
+  {d:"08/21", who:"営業部 佐藤", cat:"会議費", amt:18600,
+   ai:"1人あたり ¥6,200（3名）。社内規程の上限 ¥5,000 を超過しています。", cls:"y", st:"要確認"},
+  {d:"08/21", who:"第1工場 鈴木", cat:"消耗品費", amt:8420,
+   ai:"指摘なし。インボイス登録番号あり。", cls:"g", st:"自動承認"},
+  {d:"08/20", who:"営業部 高橋", cat:"旅費交通費", amt:23400,
+   ai:"深夜帰宅タクシー（23:40）。理由の記載がありません。", cls:"y", st:"要確認"},
+  {d:"08/20", who:"本社 伊藤", cat:"接待交際費", amt:44000,
+   ai:"08/14 に同一店舗・同額の申請があります（重複の可能性）。", cls:"r", st:"要確認"},
+  {d:"08/19", who:"第2工場 渡辺", cat:"消耗品費", amt:12800,
+   ai:"領収書の宛名が個人名です。社名宛への再発行をご依頼ください。", cls:"y", st:"要確認"},
+  {d:"08/19", who:"給食センター 山本", cat:"旅費交通費", amt:6720,
+   ai:"指摘なし。経路・金額とも整合。", cls:"g", st:"自動承認"},
+  {d:"08/18", who:"本社 中村", cat:"新聞図書費", amt:3300,
+   ai:"指摘なし。", cls:"g", st:"自動承認"}
+];
+
+const ACCT_OPTIONS = {
+  self:["仕入高","消耗品費","荷造運賃","業務委託費","修繕費","工具器具備品","水道光熱費","雑費"],
+  hosp:["給食材料費","診療材料費","運搬費","給食委託費","修繕費","器械備品費","水道光熱費","雑費"],
+  welf:["給食費","介護用品費","車輌費","業務委託費","修繕費","器具及び備品","水道光熱費","雑費"]
+};
+
+/* ============================================================
+   状態
+   ============================================================ */
+let ORG = "self";
+let rows = [];
+let cur = null;
+const guideDone = {1:false,2:false,3:false};
+
+function cloneRows(k){ return ORGS[k].rows.map(r=>Object.assign({},r)); }
+
+/* ============================================================
+   ナビゲーション
+   ============================================================ */
+const NAV = [
+  {id:"queue",   t:"要確認<br>キュー", ic:'<path d="M4 6h16M4 12h16M4 18h10"/>'},
+  {id:"match",   t:"入金消込",         ic:'<path d="M7 8h10M7 12h10M7 16h6M3 4h18v16H3z"/>'},
+  {id:"expense", t:"経費精算",         ic:'<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'},
+  {id:"kpi",     t:"AI精度",           ic:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'},
+  {id:"profile", t:"法人<br>プロファイル", ic:'<path d="M3 21h18M5 21V7l7-4 7 4v14M10 12h4M10 16h4"/>'}
+];
+function buildRail(){
+  document.getElementById('rail').innerHTML = NAV.map((n,i)=>
+    `<div class="r${i===0?' on':''}" data-id="${n.id}" onclick="go('${n.id}')">
+       <svg class="ic" viewBox="0 0 24 24">${n.ic}</svg>${n.t}
+       ${n.id==='queue'?'<span class="bdg" id="railBdg">0</span>':''}
+     </div>`).join('');
+}
+function go(id){
+  document.querySelectorAll('.rail .r').forEach(e=>e.classList.toggle('on', e.dataset.id===id));
+  document.querySelectorAll('.pg').forEach(e=>e.classList.toggle('on', e.id==='pg-'+id));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ============================================================
+   要確認キュー
+   ============================================================ */
+const ST = {
+  auto:  {t:"自動確定", c:"g"},
+  review:{t:"要確認",   c:"y"},
+  manual:{t:"人が入力", c:"r"},
+  done:  {t:"確定済",   c:"b"}
+};
+function cfClass(n){ return n>=95?"c-hi":(n>=70?"c-md":"c-lo"); }
+
+function renderQueue(){
+  const tb = document.getElementById('q-body');
+  tb.innerHTML = rows.map((r,i)=>{
+    const s = ST[r.st];
+    const prop = r.acct
+      ? `${r.acct}<span style="color:var(--gray2)"> ／ ${r.dept} ／ ${r.tax}</span>`
+      : `<span class="tag r">未判定（新規取引先）</span>`;
+    return `<tr class="clk" data-i="${i}" onclick="openRow(${i})">
+      <td style="color:var(--gray)">${r.d}</td>
+      <td><b>${r.v}</b>${r.newv?' <span class="tag r">新規</span>':''}</td>
+      <td style="color:var(--gray)">${r.no}</td>
+      <td class="ctr"><span class="tag${r.fmt==='PDF'?' b':(r.fmt==='写真'?' o':'')}">${r.fmt}</span></td>
+      <td class="num">¥${yen(r.amt)}</td>
+      <td><div class="cf ${cfClass(r.cf)}"><div class="bar"><i style="width:${r.cf}%"></i></div><div class="pv">${r.cf}%</div></div></td>
+      <td style="font-size:11.5px">${prop}</td>
+      <td class="ctr"><span class="tag ${s.c}">${s.t}</span></td>
+    </tr>`;
+  }).join('');
+  const total = rows.length;
+  const auto  = rows.filter(r=>r.st==='auto').length;
+  const rest  = rows.filter(r=>r.st==='review'||r.st==='manual').length;
+  document.getElementById('k-total').innerHTML = total+'<small>件</small>';
+  document.getElementById('k-auto').innerHTML  = Math.round(auto/total*100)+'<small>%</small>';
+  document.getElementById('k-rest').innerHTML  = rest+'<small>件</small>';
+  document.getElementById('railBdg').textContent = rest;
+  document.getElementById('railBdg').style.display = rest?'block':'none';
+  document.getElementById('q-sub').textContent =
+    `${ORGS[ORG].short}｜自動確定 ${auto}件／要確認 ${rows.filter(r=>r.st==='review').length}件／人が入力 ${rows.filter(r=>r.st==='manual').length}件`;
+}
+
+/* ============================================================
+   詳細ドロワー
+   ============================================================ */
+function openRow(i){
+  cur = i;
+  const r = rows[i];
+  document.getElementById('d-title').textContent = `${r.v}　${r.no}`;
+  const opts = ACCT_OPTIONS[ORG];
+  const sel  = r.acct || opts[0];
+  const dept = r.dept || ORGS[ORG].sites[1];
+  const tax  = r.tax  || "課税仕入 8%";
+
+  const itemRows = r.items.map(it=>`<tr><td>${it[0]}</td><td style="text-align:right">${it[1]}</td></tr>`).join('');
+  const amtCell = r.hand
+    ? `<span style="text-decoration:line-through;color:#888">¥${yen(r.amt+18000)}</span> <span class="hand hl">¥${yen(r.amt)}</span>`
+    : `<span class="hl">¥${yen(r.amt)}</span>`;
+
+  document.getElementById('d-body').innerHTML = `
+    <div class="dcols">
+      <div>
+        <div style="font-size:11.5px;color:var(--gray);margin-bottom:6px">受領した帳票（${r.fmt}）</div>
+        <div class="inv ${r.scan?'scanfx':''}">
+          <div class="ttl">請　求　書</div>
+          <div class="to">${ORGS[ORG].short.replace(/（.*/,'')} 御中</div>
+          <div class="rt">
+            発行日：<span class="hl">2026年${r.d.split('/')[0]}月${r.d.split('/')[1]}日</span><br>
+            請求番号：<span class="hl">${r.no}</span><br><br>
+            <b class="hl">${r.v}</b><br>
+            〒000-0000 ○○県○○市○○1-2-3<br>
+            登録番号：T0000000000000
+          </div>
+          <div style="height:56px"></div>
+          <table><thead><tr><th>品名・摘要</th><th style="width:110px;text-align:right">金額</th></tr></thead>
+            <tbody>${itemRows}</tbody></table>
+          <div class="tot">合計（税込）　${amtCell}</div>
+          <div class="stamp">社印<br>サンプル</div>
+        </div>
+        <div class="note b" style="margin-top:10px">
+          <b>黄色のハイライト</b>がAIの抽出箇所です。取引先ごとに様式が違っても、項目の位置ではなく意味で読み取ります。
+        </div>
+      </div>
+
+      <div>
+        <div class="ext">
+          <div class="eh"><svg class="ic sm" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>抽出された項目と信頼度</div>
+          ${extRow("取引先", r.v, r.newv?52:99)}
+          ${extRow("請求日", `2026/${r.d}`, r.fmt==='紙スキャン'?79:98)}
+          ${extRow("請求番号", r.no==='—'?'（記載なし → 社内採番）':r.no, r.no==='—'?35:96)}
+          ${extRow("合計金額", `¥${yen(r.amt)}`, r.hand?62:(r.cf>90?99:88))}
+          ${extRow("明細行数", `${r.items.length} 行`, r.scan?81:97)}
+        </div>
+
+        <div class="prop">
+          <div class="ph"><svg class="ic sm" viewBox="0 0 24 24"><path d="M12 3l2.1 4.6 5 .6-3.7 3.4 1 5-4.4-2.5L7.6 16.6l1-5L4.9 8.2l5-.6z"/></svg>
+            AIの仕訳提案${r.newv?'（未判定）':`　確信度 ${r.cf}%`}</div>
+          <div class="pr"><span class="k">借方科目</span>
+            <select id="f-acct">${opts.map(o=>`<option${o===sel?' selected':''}>${o}</option>`).join('')}</select></div>
+          <div class="pr"><span class="k">部門</span>
+            <select id="f-dept">${ORGS[ORG].sites.map(o=>`<option${o===dept?' selected':''}>${o}</option>`).join('')}</select></div>
+          <div class="pr"><span class="k">税区分</span>
+            <select id="f-tax">${["課税仕入 8%","課税仕入 10%","対象外","非課税仕入"].map(o=>`<option${o===tax?' selected':''}>${o}</option>`).join('')}</select></div>
+          <div class="why"><b>判定の根拠：</b>${r.why}</div>
+        </div>
+
+        ${r.flag?`<div class="note ${r.st==='manual'?'r':''}"><b>人の判断が必要です：</b>${r.flag}</div>`:''}
+        ${r.st==='auto'?`<div class="note g">この明細は確信度がしきい値（95%）以上のため<b>自動確定済み</b>です。事後の抜き取り確認のために内容を表示しています。</div>`:''}
+      </div>
+    </div>`;
+
+  const foot = document.getElementById('d-foot');
+  if(r.st==='auto' || r.st==='done'){
+    foot.innerHTML = `<button class="btn gh" onclick="closeDrawer()">閉じる</button>
+      <span class="hint">確定済みの明細です。訂正すると訂正ログが残り、辞書へ反映されます。</span>`;
+  }else{
+    foot.innerHTML = `
+      <button class="btn g" onclick="approve(${i})">この内容で確定する</button>
+      <button class="btn gh" onclick="closeDrawer()">保留にする</button>
+      <span class="hint">${r.newv?'確定すると、この取引先の辞書として登録されます':'ワンクリックで確定できます'}</span>`;
+  }
+  document.getElementById('ovl').classList.add('on');
+  document.getElementById('drawer').classList.add('on');
+}
+function extRow(k,v,c){
+  const cls = c>=95?'':(c>=70?'md':'lo');
+  return `<div class="er ${cls}"><span class="k">${k}</span><span class="v">${v}</span>
+    <div class="cf ${cfClass(c)}"><div class="bar"><i style="width:${c}%"></i></div><div class="pv">${c}%</div></div></div>`;
+}
+function closeDrawer(){
+  document.getElementById('ovl').classList.remove('on');
+  document.getElementById('drawer').classList.remove('on');
+}
+
+/* ============================================================
+   確定処理（＝学習ループの演出）
+   ============================================================ */
+function approve(i){
+  const r = rows[i];
+  const acct = document.getElementById('f-acct').value;
+  const dept = document.getElementById('f-dept').value;
+  const tax  = document.getElementById('f-tax').value;
+  const wasNew = !!r.newv;
+  r.acct=acct; r.dept=dept; r.tax=tax; r.st='done'; r.newv=false;
+
+  let learned = 0;
+  if(wasNew){
+    rows.forEach(o=>{
+      if(o!==r && o.grp===r.grp && (o.st==='manual'||o.st==='review')){
+        o.acct=acct; o.dept=o.dept||dept; o.tax=tax; o.st='auto'; o.newv=false;
+        o.cf = 96; o.why = `${r.v} の辞書登録により自動判定。直前の確定内容と同一パターン。`;
+        learned++;
+      }
+    });
+  }
+  closeDrawer();
+  renderQueue();
+  flashRows();
+
+  if(learned>0){
+    guideDone[2]=true; markGuide();
+    toast(`<b>${r.v}</b> を取引先辞書に登録しました。<br>
+      同一取引先の残り <b>${learned}件</b> を自動確定に切り替え、自動確定率が
+      <b>${Math.round((rows.filter(x=>x.st==='auto').length)/rows.length*100)}%</b> に上がりました。
+      次回以降、この取引先は人の確認なしで処理されます。`);
+  }else{
+    guideDone[1]=true; markGuide();
+    toast(`<b>${r.v}｜${r.no}</b> を確定しました。<br>
+      訂正内容は訂正ログとして保存され、同じパターンの次回判定に反映されます。`);
+  }
+}
+function flashRows(){
+  document.querySelectorAll('#q-body tr').forEach(tr=>{
+    tr.classList.remove('flash'); void tr.offsetWidth; tr.classList.add('flash');
+  });
+}
+let toastTimer=null;
+function toast(html){
+  document.getElementById('toast-t').innerHTML = html;
+  const t = document.getElementById('toast');
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('on'), 7000);
+}
+
+/* ============================================================
+   入金消込・経費
+   ============================================================ */
+function renderMatch(){
+  document.getElementById('m-body').innerHTML = MATCH.map(m=>`
+    <tr>
+      <td style="color:var(--gray)">${m.d}</td>
+      <td style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px">${m.nm}</td>
+      <td class="num">¥${yen(m.amt)}</td>
+      <td style="font-size:11.5px">${m.bamt===null?`<span style="color:var(--ng)">${m.bill}</span>`:m.bill}</td>
+      <td class="num">${m.bamt===null?'—':'¥'+yen(m.bamt)}</td>
+      <td><span class="tag ${m.cls}">${m.jd}</span></td>
+      <td class="ctr">${m.cls==='g'
+        ? '<span class="tag g">済</span>'
+        : `<button class="btn sm gh" onclick="toast('この画面では、AIが提示した突合候補を人が承認して消込を確定します。承認結果は名義辞書に反映され、翌月以降は自動消込の対象になります。')">${m.act}</button>`}</td>
+    </tr>`).join('');
+}
+function renderExpense(){
+  document.getElementById('e-body').innerHTML = EXPENSE.map(e=>`
+    <tr>
+      <td style="color:var(--gray)">${e.d}</td><td>${e.who}</td><td>${e.cat}</td>
+      <td class="num">¥${yen(e.amt)}</td>
+      <td style="font-size:11.5px">${e.cls==='g'?'<span style="color:var(--gray2)">'+e.ai+'</span>':'<span class="tag '+e.cls+'">指摘</span> '+e.ai}</td>
+      <td class="ctr"><span class="tag ${e.cls==='g'?'g':'y'}">${e.st}</span></td>
+    </tr>`).join('');
+}
+
+/* ============================================================
+   AI精度チャート
+   ============================================================ */
+function renderChart(){
+  const data=[{m:"1ヶ月目",a:54,r:44,e:2.1},{m:"2ヶ月目",a:68,r:31,e:1.4},
+              {m:"3ヶ月目",a:77,r:22,e:0.9},{m:"4ヶ月目",a:83,r:16,e:0.6}];
+  const W=520,H=186,pl=34,pb=26,pt=12,pr=8;
+  const cw=(W-pl-pr)/data.length, bw=20;
+  let s=`<line x1="${pl}" y1="${H-pb}" x2="${W-pr}" y2="${H-pb}" stroke="#d6dce4"/>`;
+  [0,25,50,75,100].forEach(v=>{
+    const y=pt+(H-pt-pb)*(1-v/100);
+    s+=`<line x1="${pl}" y1="${y}" x2="${W-pr}" y2="${y}" stroke="#eef1f5"/>
+        <text x="${pl-6}" y="${y+3.5}" font-size="9" fill="#8a919b" text-anchor="end">${v}%</text>`;
+  });
+  data.forEach((d,i)=>{
+    const cx=pl+cw*i+cw/2;
+    const ha=(H-pt-pb)*d.a/100, hr=(H-pt-pb)*d.r/100;
+    s+=`<rect x="${cx-bw-2}" y="${H-pb-ha}" width="${bw}" height="${ha}" fill="#1c5fa8" rx="2"/>
+        <text x="${cx-bw/2-2}" y="${H-pb-ha-4}" font-size="9.5" fill="#1c5fa8" text-anchor="middle" font-weight="700">${d.a}%</text>
+        <rect x="${cx+2}" y="${H-pb-hr}" width="${bw}" height="${hr}" fill="#e8590c" rx="2" opacity=".85"/>
+        <text x="${cx+bw/2+2}" y="${H-pb-hr-4}" font-size="9.5" fill="#e8590c" text-anchor="middle">${d.r}%</text>
+        <text x="${cx}" y="${H-pb+15}" font-size="10" fill="#5f6771" text-anchor="middle">${d.m}</text>`;
+  });
+  let pts=data.map((d,i)=>`${pl+cw*i+cw/2},${pt+(H-pt-pb)*(1-d.e*10/100)}`).join(' ');
+  s+=`<polyline points="${pts}" fill="none" stroke="#c02d3c" stroke-width="2"/>`;
+  data.forEach((d,i)=>{
+    const cx=pl+cw*i+cw/2, cy=pt+(H-pt-pb)*(1-d.e*10/100);
+    s+=`<circle cx="${cx}" cy="${cy}" r="3.2" fill="#fff" stroke="#c02d3c" stroke-width="2"/>
+        <text x="${cx}" y="${cy-8}" font-size="9" fill="#c02d3c" text-anchor="middle">${d.e}%</text>`;
+  });
+  document.getElementById('ch1').innerHTML=s;
+}
+
+/* ============================================================
+   法人プロファイル
+   ============================================================ */
+function renderProfile(){
+  const o = ORGS[ORG];
+  document.getElementById('p-head').innerHTML = `
+    <span class="k">法人</span><span class="v">${o.label} <span class="tag o">${o.badge}</span></span>
+    <span class="k">会計ソフト</span><span class="v">${o.soft}</span>
+    <span class="k">締め・支払</span><span class="v">${o.close}／${o.pay}</span>`;
+  document.getElementById('p-acct').innerHTML = o.accts.map(a=>
+    `<tr><td style="color:var(--gray)">${a[0]}</td><td><b>${a[1]}</b></td><td class="ctr" style="white-space:nowrap">${a[2]}</td></tr>`).join('');
+  document.getElementById('p-price').innerHTML = o.price.map(p=>
+    `<span class="k">${p[0]}</span><span class="v" style="font-weight:400">${p[1]}</span>`).join('');
+  document.getElementById('p-note').textContent = o.note;
+  document.getElementById('p-sites').innerHTML = o.sites.map(s=>`<span class="tag b">${s}</span>`).join('');
+  document.getElementById('p-link').innerHTML = `
+    <span class="k">会計ソフト連携</span><span class="v" style="font-weight:400">${o.soft}</span>
+    <span class="k">銀行明細</span><span class="v" style="font-weight:400">${o.bank}</span>
+    <span class="k">勤怠</span><span class="v" style="font-weight:400">${o.kintai}</span>
+    <span class="k">権限</span><span class="v" style="font-weight:400">${o.perm}</span>
+    <span class="k">データ分離</span><span class="v" style="font-weight:400">法人ごとに保管領域を分離／監査ログ保持</span>`;
+}
+
+/* ============================================================
+   法人切替・ガイド
+   ============================================================ */
+function switchOrg(k, silent){
+  ORG = k;
+  rows = cloneRows(k);
+  document.getElementById('whoOrg').textContent = ORGS[k].short;
+  renderQueue(); renderProfile();
+  if(!silent){
+    guideDone[3]=true; markGuide();
+    const o=ORGS[k];
+    toast(`法人を <b>${o.short}</b> に切り替えました。<br>
+      勘定科目（${o.accts[0][1]}）・締め日（${o.close}）・部門マスタ・会計ソフトが
+      <b>設定だけで入れ替わっています</b>。コードの変更・個別開発は行っていません。`);
+  }
+}
+function goGuide(n){
+  if(n===1){ go('queue'); const i=rows.findIndex(r=>r.st==='review'); if(i>=0) openRow(i); }
+  if(n===2){ go('queue'); const i=rows.findIndex(r=>r.lead||(r.newv&&r.st==='manual')); if(i>=0) openRow(i); }
+  if(n===3){ go('profile'); const nx = ORG==='self'?'hosp':(ORG==='hosp'?'welf':'self');
+             document.getElementById('orgSel').value=nx; switchOrg(nx); }
+}
+function markGuide(){
+  [1,2,3].forEach(n=>document.getElementById('gs'+n).classList.toggle('done', guideDone[n]));
+}
+
+/* ============================================================
+   初期化
+   ============================================================ */
+(function init(){
+  buildRail();
+  document.getElementById('orgSel').innerHTML =
+    Object.entries(ORGS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
+  document.getElementById('orgSel').addEventListener('change', e=>switchOrg(e.target.value));
+  switchOrg('self', true);
+  renderMatch(); renderExpense(); renderChart();
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeDrawer(); });
+})();
+</script>
+</body>
+</html>
